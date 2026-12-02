@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mall Scanner & POS</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #f4f6f9; color: #222; padding-bottom: 90px; }
+    header { background: #1e293b; color: #fff; padding: 14px 16px; text-align: center; font-size: 18px; font-weight: 700; position: sticky; top: 0; z-index: 10; }
+    .container { max-width: 500px; margin: 0 auto; padding: 12px; }
+    .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-outline { background: #e2e8f0; color: #1e293b; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    input, select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+    .cart-item:last-child { border-bottom: none; }
+    .qty-controls { display: flex; align-items: center; gap: 8px; }
+    .qty-btn { width: 28px; height: 28px; border: none; border-radius: 6px; background: #e2e8f0; font-weight: bold; font-size: 16px; cursor: pointer; }
+    .total-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 12px 16px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; z-index: 20; }
+    .total-amount { font-size: 20px; font-weight: 800; color: #16a34a; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 50; justify-content: center; align-items: center; padding: 16px; }
+    .modal-content { background: #fff; width: 100%; max-width: 420px; border-radius: 14px; padding: 18px; max-height: 90vh; overflow-y: auto; }
+    .pay-tabs { display: flex; gap: 8px; margin: 12px 0; }
+    .pay-tab { flex: 1; padding: 10px; text-align: center; border: 2px solid #cbd5e1; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .pay-tab.active { border-color: #2563eb; background: #eff6ff; color: #2563eb; }
+    .qr-box { text-align: center; padding: 12px; background: #f8fafc; border-radius: 10px; margin-top: 8px; }
+    .badge { font-size: 11px; background: #dbeafe; color: #1d4ed8; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<header>🛒 Mall Scanner & Billing</header>
+
+<div class="container">
+  <!-- Scanner Section -->
+  <div class="card">
+    <div id="reader"></div>
+    <div class="row">
+      <button class="btn btn-primary" id="startBtn" onclick="startScanner()">📷 Start Camera Scan</button>
+      <button class="btn btn-danger" id="stopBtn" onclick="stopScanner()" style="display:none;">⏹ Stop Scan</button>
+    </div>
+    <p id="scanStatus" style="font-size:12px; color:#64748b; margin-top:6px; text-align:center;">Camera band hai. Scan shuru karne ke liye button dabayein.</p>
+  </div>
+
+  <!-- Manual / Quick Entry -->
+  <div class="card">
+    <h4 style="margin-bottom:8px;">➕ Manual Entry / New Item</h4>
+    <div class="row">
+      <input type="text" id="manualCode" placeholder="Barcode / Item Name" />
+      <input type="number" id="manualPrice" placeholder="Price (₹)" style="max-width:110px;" />
+    </div>
+    <button class="btn btn-outline" onclick="addManualItem()">Add to Bill</button>
+  </div>
+
+  <!-- Cart / Entry List -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h4>🧾 Scanned Items (<span id="itemCount">0</span>)</h4>
+      <button onclick="clearCart()" style="background:none; border:none; color:#dc2626; font-size:13px; font-weight:600; cursor:pointer;">Clear All</button>
+    </div>
+    <div id="cartList">
+      <p style="color:#94a3b8; font-size:14px; text-align:center; padding:16px 0;">Abhi koi item scan nahi hua hai.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Checkout Bar -->
+<div class="total-bar">
+  <div>
+    <div style="font-size:12px; color:#64748b;">Total Payable</div>
+    <div class="total-amount">₹<span id="grandTotal">0</span></div>
+  </div>
+  <button class="btn btn-success" style="width:auto; padding:12px 24px; margin:0;" onclick="openPaymentModal()">Pay Now →</button>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal" id="paymentModal">
+  <div class="modal-content">
+    <h3 style="margin-bottom:4px;">💳 Payment</h3>
+    <p style="font-size:14px; color:#64748b;">Total Bill: <strong style="color:#16a34a; font-size:18px;">₹<span id="modalTotal">0</span></strong></p>
+
+    <div class="pay-tabs">
+      <div class="pay-tab active" id="tabCash" onclick="selectPayMode('cash')">💵 Cash</div>
+      <div class="pay-tab" id="tabOnline" onclick="selectPayMode('online')">📱 Online / UPI</div>
+    </div>
+
+    <!-- Cash Section -->
+    <div id="cashSection">
+      <label style="font-size:13px; font-weight:600;">Customer ne kitna Cash diya? (₹)</label>
+      <input type="number" id="cashGiven" placeholder="Enter amount" oninput="calcChange()" style="margin-top:6px;" />
+      <p style="margin-top:10px; font-size:15px;">Return / Change: <strong id="changeAmount" style="color:#2563eb;">₹0</strong></p>
+    </div>
+
+    <!-- Online UPI Section -->
+    <div id="onlineSection" style="display:none;">
+      <div class="qr-box">
+        <p style="font-size:13px; font-weight:600; margin-bottom:8px;">Scan UPI QR to Pay</p>
+        <img id="upiQrImg" src="" alt="UPI QR" style="width:170px; height:170px; border-radius:8px; border:1px solid #ddd;" />
+        <p style="font-size:12px; color:#475569; margin-top:6px;">UPI ID: <strong id="upiIdText">yourshop@upi</strong></p>
+      </div>
+      <input type="text" id="upiRef" placeholder="Transaction Ref / Last 4 digits (Optional)" style="margin-top:10px;" />
+    </div>
+
+    <div class="row" style="margin-top:16px;">
+      <button class="btn btn-outline" onclick="closePaymentModal()">Cancel</button>
+      <button class="btn btn-success" onclick="completeOrder()">✅ Confirm Payment</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 1. Sample Product Database (Aap isme apne mall/store ke barcodes add kar sakte hain)
+  const productDB = {
+    "8901030865432": { name: "Cold Drink 500ml", price: 40 },
+    "8901491101837": { name: "Chips Packet", price: 20 },
+    "8901725121112": { name: "Biscuit Pack", price: 30 },
+    "101": { name: "Mall Entry Ticket (Adult)", price: 100 },
+    "102": { name: "Mall Entry Ticket (Child)", price: 50 }
+  };
+
+  // Apna UPI ID aur Shop Name yahan badlein
+  const SHOP_UPI_ID = "yourshop@upi";
+  const SHOP_NAME = "My Mall Store";
+
+  let cart = [];
+  let html5QrCode = null;
+  let lastScannedCode = "";
+  let lastScanTime = 0;
+  let currentPayMode = "cash";
+
+  // 2. Beep Sound Function (Web Audio API - Bina kisi external file ke)
+  function playBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(1000, ctx.currentTime); // 1000Hz sharp beep
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => {
+        osc.stop();
+        ctx.close();
+      }, 120);
+    } catch (e) {
+      console.log("Audio error:", e);
+    }
+  }
+
+  // 3. Camera Scanner Start/Stop
+  function startScanner() {
+    html5QrCode = new Html5Qrcode("reader");
+    const config = { fps: 10, qrbox: { width: 240, height: 150 } };
+
+    html5QrCode.start(
+      { facingMode: "environment" },
+      config,
+      (decodedText) => {
+        const now = Date.now();
+        // Same barcode ko 1.5 second ke andar dubara scan hone se rokna
+        if (decodedText === lastScannedCode && now - lastScanTime < 1500) return;
+        lastScannedCode = decodedText;
+        lastScanTime = now;
+
+        playBeep();
+        handleScannedCode(decodedText);
+      },
+      () => {}
+    ).then(() => {
+      document.getElementById("startBtn").style.display = "none";
+      document.getElementById("stopBtn").style.display = "block";
+      document.getElementById("scanStatus").innerText = "Scanner chalu hai... Barcode camera ke saamne rakhein.";
+    }).catch(err => {
+      alert("Camera error: " + err + "\nNote: Camera sirf HTTPS ya localhost par chalta hai.");
+    });
+  }
+
+  function stopScanner() {
+    if (html5QrCode) {
+      html5QrCode.stop().then(() => {
+        document.getElementById("startBtn").style.display = "block";
+        document.getElementById("stopBtn").style.display = "none";
+        document.getElementById("scanStatus").innerText = "Camera band hai.";
+      });
+    }
+  }
+
+  // 4. Scanned Code Handle Karna
+  function handleScannedCode(code) {
+    if (productDB[code]) {
+      addToCart(code, productDB[code].name, productDB[code].price);
+    } else {
+      // Agar naya barcode hai toh price poochein
+      const customPrice = prompt(`Naya Barcode mila: ${code}\nIska Price (₹) daalein:`, "50");
+      if (customPrice !== null && !isNaN(customPrice) && Number(customPrice) > 0) {
+        const customName = prompt("Item ka naam likhein:", `Item #${code.slice(-4)}`) || `Item #${code}`;
+        productDB[code] = { name: customName, price: Number(customPrice) };
+        addToCart(code, customName, Number(customPrice));
+      }
+    }
+  }
+
+  function addManualItem() {
+    const name = document.getElementById("manualCode").value.trim();
+    const price = Number(document.getElementById("manualPrice").value);
+    if (!name || !price || price <= 0) {
+      alert("Sahi Item Name aur Price daalein.");
+      return;
+    }
+    playBeep();
+    addToCart("M-" + Date.now(), name, price);
+    document.getElementById("manualCode").value = "";
+    document.getElementById("manualPrice").value = "";
+  }
+
+  // 5. Cart Management
+  function addToCart(code, name, price) {
+    const existing = cart.find(item => item.code === code);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      cart.push({ code, name, price, qty: 1 });
+    }
+    renderCart();
+  }
+
+  function updateQty(index, change) {
+    cart[index].qty += change;
+    if (cart[index].qty <= 0) cart.splice(index, 1);
+    renderCart();
+  }
+
+  function clearCart() {
+    cart = [];
+    renderCart();
+  }
+
+  function renderCart() {
+    const list = document.getElementById("cartList");
+    const totalEl = document.getElementById("grandTotal");
+    const countEl = document.getElementById("itemCount");
+
+    if (cart.length === 0) {
+      list.innerHTML = `<p style="color:#94a3b8; font-size:14px; text-align:center; padding:16px 0;">Abhi koi item scan nahi hua hai.</p>`;
+      totalEl.innerText = "0";
+      countEl.innerText = "0";
+      return;
+    }
+
+    let html = "";
+    let total = 0;
+    let totalItems = 0;
+
+    cart.forEach((item, i) => {
+      const sub = item.price * item.qty;
+      total += sub;
+      totalItems += item.qty;
+      html += `
+        <div class="cart-item">
+          <div>
+            <div style="font-weight:600; font-size:15px;">${item.name}</div>
+            <div style="font-size:12px; color:#64748b;">₹${item.price} x ${item.qty} = <strong>₹${sub}</strong></div>
+          </div>
+          <div class="qty-controls">
+            <button class="qty-btn" onclick="updateQty(${i}, -1)">-</button>
+            <span style="font-weight:600;">${item.qty}</span>
+            <button class="qty-btn" onclick="updateQty(${i}, 1)">+</button>
+          </div>
+        </div>
+      `;
+    });
+
+    list.innerHTML = html;
+    totalEl.innerText = total;
+    countEl.innerText = totalItems;
+  }
+
+  // 6. Payment Modal Logic
+  function openPaymentModal() {
+    const total = Number(document.getElementById("grandTotal").innerText);
+    if (total <= 0) {
+      alert("Pehle kam se kam ek item scan ya add karein!");
+      return;
+    }
+    document.getElementById("modalTotal").innerText = total;
+    document.getElementById("cashGiven").value = "";
+    document.getElementById("changeAmount").innerText = "₹0";
+
+    // Dynamic UPI QR Code generate karna
+    const upiUrl = `upi://pay?pa=${SHOP_UPI_ID}&pn=${encodeURIComponent(SHOP_NAME)}&am=${total}&cu=INR`;
+    document.getElementById("upiQrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUrl)}`;
+    document.getElementById("upiIdText").innerText = SHOP_UPI_ID;
+
+    document.getElementById("paymentModal").style.display = "flex";
+  }
+
+  function closePaymentModal() {
+    document.getElementById("paymentModal").style.display = "none";
+  }
+
+  function selectPayMode(mode) {
+    currentPayMode = mode;
+    document.getElementById("tabCash").classList.toggle("active", mode === "cash");
+    document.getElementById("tabOnline").classList.toggle("active", mode === "online");
+    document.getElementById("cashSection").style.display = mode === "cash" ? "block" : "none";
+    document.getElementById("onlineSection").style.display = mode === "online" ? "block" : "none";
+  }
+
+  function calcChange() {
+    const total = Number(document.getElementById("grandTotal").innerText);
+    const given = Number(document.getElementById("cashGiven").value);
+    const change = given - total;
+    document.getElementById("changeAmount").innerText = change >= 0 ? `₹${change}` : `Kam hai (₹${Math.abs(change)})`;
+  }
+
+  function completeOrder() {
+    const total = Number(document.getElementById("grandTotal").innerText);
+    if (currentPayMode === "cash") {
+      const given = Number(document.getElementById("cashGiven").value);
+      if (given < total) {
+        alert("Customer se poora cash (₹" + total + ") lein!");
+        return;
+      }
+    }
+    playBeep();
+    alert(`✅ Payment Successful!\nMode: ${currentPayMode.toUpperCase()}\nAmount: ₹${total}`);
+    clearCart();
+    closePaymentModal();
+  }
+</script>
+
+</body>
+</html>
