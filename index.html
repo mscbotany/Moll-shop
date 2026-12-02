@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mall Scanner, POS & Hisab</title>
+  <title>Mall Scanner, POS & Customer Hisab</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -40,11 +40,13 @@
     .hisab-tabs { display: flex; gap: 6px; margin-top: 8px; }
     .hisab-tab { flex: 1; padding: 7px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; cursor: pointer; }
     .hisab-tab.active { background: #0f172a; color: #fff; border-color: #0f172a; }
-    .tx-item { display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 0; border-bottom: 1px dashed #e2e8f0; font-size: 13px; }
+    .tx-item { padding: 10px 0; border-bottom: 1px dashed #e2e8f0; font-size: 13px; }
     .tx-item:last-child { border-bottom: none; }
     .tag-cash { background: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; }
     .tag-online { background: #dbeafe; color: #1e40af; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .cust-badge { font-weight: 700; color: #0f172a; font-size: 13px; margin-top: 4px; }
     .receipt-box { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px; padding: 12px; font-size: 13px; margin-top: 10px; }
+    .last-code-box { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-top: 8px; }
 
     #printArea { display: none; }
     @media print {
@@ -76,16 +78,30 @@
       <button class="btn btn-primary" id="startBtn" onclick="startScanner()">📷 Start Camera Scan</button>
       <button class="btn btn-danger" id="stopBtn" onclick="stopScanner()" style="display:none;">⏹ Stop Scan</button>
     </div>
-    <p id="scanStatus" style="font-size:12px; color:#64748b; margin-top:6px; text-align:center;">
-      Tip: Chrome/Browser mein open karein taaki Camera aur Voice dono achhe se chalein.
+    <div class="last-code-box" id="lastScanInfo">
+      Last Scanned Code: <strong>None</strong> | Status: <strong>Ready</strong>
+    </div>
+  </div>
+
+  <!-- Save / Map Barcode Name & Price -->
+  <div class="card">
+    <h4 style="margin-bottom:6px;">🏷 Barcode Ka Name & Price Save Karein</h4>
+    <p style="font-size:12px; color:#64748b; margin-bottom:8px;">
+      Barcode scan hote hi code yahan aa jayega. Naam aur rate save kar dein.
     </p>
+    <input type="text" id="mapBarcode" placeholder="Barcode Number (Scan ya Type karein)" />
+    <div class="row">
+      <input type="text" id="mapName" placeholder="Item Ka Naam (e.g. Parle-G, Shampoo)" />
+      <input type="number" id="mapPrice" placeholder="Rate ₹" style="max-width:100px;" />
+    </div>
+    <button class="btn btn-primary" onclick="saveBarcodeMapping()">💾 Save & Add to Bill</button>
   </div>
 
   <!-- Manual / Quick Entry -->
   <div class="card">
-    <h4 style="margin-bottom:8px;">➕ Manual Entry / New Item</h4>
+    <h4 style="margin-bottom:8px;">➕ Quick Manual Bill Entry</h4>
     <div class="row">
-      <input type="text" id="manualCode" placeholder="Barcode / Item Name" />
+      <input type="text" id="manualName" placeholder="Item Name" />
       <input type="number" id="manualPrice" placeholder="Price (₹)" style="max-width:110px;" />
     </div>
     <button class="btn btn-outline" onclick="addManualItem()">Add to Bill</button>
@@ -105,7 +121,7 @@
   <!-- Daily / Weekly / Monthly Hisab Section -->
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h4>📊 Hisab Kitab (Auto-Saved)</h4>
+      <h4>📊 Hisab & Customer History</h4>
       <button class="btn btn-outline btn-sm" onclick="exportHisabCSV()">⬇ CSV Download</button>
     </div>
 
@@ -134,7 +150,15 @@
       <button class="hisab-tab" id="htab-all" onclick="switchHisabFilter('all')">All Saved</button>
     </div>
 
-    <div id="hisabList" style="margin-top:10px; max-height:240px; overflow-y:auto;"></div>
+    <input
+      type="text"
+      id="hisabSearch"
+      placeholder="🔍 Customer naam, mobile ya item search karein..."
+      oninput="renderHisabList()"
+      style="margin-top:8px; padding:8px 10px; font-size:13px;"
+    />
+
+    <div id="hisabList" style="margin-top:8px; max-height:280px; overflow-y:auto;"></div>
   </div>
 </div>
 
@@ -150,22 +174,26 @@
 <!-- Payment Modal -->
 <div class="modal" id="paymentModal">
   <div class="modal-content">
-    <h3 style="margin-bottom:4px;">💳 Payment</h3>
+    <h3 style="margin-bottom:4px;">💳 Payment & Customer Detail</h3>
     <p style="font-size:14px; color:#64748b;">Total Bill: <strong style="color:#16a34a; font-size:18px;">₹<span id="modalTotal">0</span></strong></p>
+
+    <!-- Customer Info -->
+    <div class="row" style="margin-top:10px;">
+      <input type="text" id="custName" placeholder="Customer Name (e.g. Rahul)" />
+      <input type="tel" id="custPhone" placeholder="Mobile No. (Optional)" style="max-width:140px;" />
+    </div>
 
     <div class="pay-tabs">
       <div class="pay-tab active" id="tabCash" onclick="selectPayMode('cash')">💵 Cash</div>
       <div class="pay-tab" id="tabOnline" onclick="selectPayMode('online')">📱 Online / QR</div>
     </div>
 
-    <!-- Cash Section -->
     <div id="cashSection">
       <label style="font-size:13px; font-weight:600;">Customer ne kitna Cash diya? (₹)</label>
       <input type="number" id="cashGiven" placeholder="Enter cash amount" oninput="calcChange()" style="margin-top:6px;" />
       <p style="margin-top:10px; font-size:15px;">Return / Change: <strong id="changeAmount" style="color:#2563eb;">₹0</strong></p>
     </div>
 
-    <!-- Online UPI QR Section -->
     <div id="onlineSection" style="display:none;">
       <div class="qr-box">
         <p style="font-size:13px; font-weight:700; margin-bottom:6px; color:#0f172a;">VIMAL KUMAR</p>
@@ -218,7 +246,7 @@
   const SHOP_NAME = "VIMAL KUMAR";
 
   const STORAGE_TX_KEY = "mall_pos_hisab_transactions_v1";
-  const STORAGE_DB_KEY = "mall_pos_product_db_v1";
+  const STORAGE_DB_KEY = "mall_pos_product_db_v2";
 
   const defaultProducts = {
     "8901030865432": { name: "Cold Drink 500ml", price: 40 },
@@ -271,10 +299,8 @@
   function speakBillThankYou(record) {
     if (!record) return;
     const paidAmount = record.mode === "cash" && record.cashGiven > 0 ? record.cashGiven : record.amount;
-    const textToSpeak = `Thank you! Aapne ${paidAmount} rupaye ka bill diya hai. Total bill ${record.amount} rupaye.`;
+    const textToSpeak = `Thank you ${record.customerName || ""}! Aapne ${paidAmount} rupaye ka bill diya hai. Total bill ${record.amount} rupaye.`;
     document.getElementById("spokenMessageText").innerText = "🔊 " + textToSpeak;
-
-    // Confirmation tone fallback
     playBeep(880, 140);
 
     try {
@@ -323,25 +349,27 @@
 
   function startScanner() {
     html5QrCode = new Html5Qrcode("reader");
-    const config = { fps: 10, qrbox: { width: 240, height: 150 } };
+    const config = { fps: 10, qrbox: { width: 250, height: 160 } };
 
     html5QrCode.start(
       { facingMode: "environment" },
       config,
       (decodedText) => {
+        const cleanCode = String(decodedText || "").trim();
+        if (!cleanCode) return;
         const now = Date.now();
-        if (decodedText === lastScannedCode && now - lastScanTime < 1500) return;
-        lastScannedCode = decodedText;
+        if (cleanCode === lastScannedCode && now - lastScanTime < 1500) return;
+        lastScannedCode = cleanCode;
         lastScanTime = now;
 
         playBeep();
-        handleScannedCode(decodedText);
+        handleScannedCode(cleanCode);
       },
       () => {}
     ).then(() => {
       document.getElementById("startBtn").style.display = "none";
       document.getElementById("stopBtn").style.display = "block";
-      document.getElementById("scanStatus").innerText = "Scanner chalu hai... Barcode camera ke saamne rakhein.";
+      document.getElementById("lastScanInfo").innerHTML = `Scanner Active | Barcode camera ke saamne rakhein`;
     }).catch(err => {
       alert("Camera error: " + err + "\nHTTPS ya localhost par open karein aur camera permission allow karein.");
     });
@@ -352,27 +380,65 @@
       html5QrCode.stop().then(() => {
         document.getElementById("startBtn").style.display = "block";
         document.getElementById("stopBtn").style.display = "none";
-        document.getElementById("scanStatus").innerText = "Camera band hai.";
+        document.getElementById("lastScanInfo").innerHTML = `Scanner Stopped`;
       }).catch(() => {});
     }
   }
 
   function handleScannedCode(code) {
-    if (productDB[code]) {
-      addToCart(code, productDB[code].name, productDB[code].price);
+    document.getElementById("mapBarcode").value = code;
+
+    if (productDB[code] && productDB[code].name) {
+      const itemName = productDB[code].name;
+      const itemPrice = Number(productDB[code].price) || 0;
+      document.getElementById("mapName").value = itemName;
+      document.getElementById("mapPrice").value = itemPrice || "";
+      document.getElementById("lastScanInfo").innerHTML =
+        `Scanned: <strong>${code}</strong> → <strong>${itemName}</strong> (₹${itemPrice})`;
+      addToCart(code, itemName, itemPrice);
     } else {
-      const customPrice = prompt(`Naya Barcode mila: ${code}\nIska Price (₹) daalein:`, "50");
-      if (customPrice !== null && !isNaN(customPrice) && Number(customPrice) > 0) {
-        const customName = prompt("Item ka naam likhein:", `Item #${code.slice(-4)}`) || `Item #${code}`;
-        productDB[code] = { name: customName, price: Number(customPrice) };
-        saveProductsToStorage();
-        addToCart(code, customName, Number(customPrice));
-      }
+      const autoName = `Item (${code})`;
+      const defaultPrice = 20;
+      document.getElementById("mapName").value = "";
+      document.getElementById("mapPrice").value = defaultPrice;
+      document.getElementById("mapName").focus();
+      document.getElementById("lastScanInfo").innerHTML =
+        `Naya Code: <strong>${code}</strong> | Upar naam likh kar Save karein (Temp entry: ${autoName})`;
+      addToCart(code, autoName, defaultPrice);
     }
   }
 
+  function saveBarcodeMapping() {
+    const code = document.getElementById("mapBarcode").value.trim();
+    const name = document.getElementById("mapName").value.trim();
+    const price = Number(document.getElementById("mapPrice").value);
+
+    if (!code || !name || !price || price <= 0) {
+      alert("Barcode, Item Ka Naam, aur Sahi Price (₹) daalein.");
+      return;
+    }
+
+    productDB[code] = { name, price };
+    saveProductsToStorage();
+    playBeep();
+
+    const tempCode = `Item (${code})`;
+    const existingIdx = cart.findIndex(item => item.code === code || item.name === tempCode);
+    if (existingIdx !== -1) {
+      cart[existingIdx].code = code;
+      cart[existingIdx].name = name;
+      cart[existingIdx].price = price;
+      renderCart();
+    } else {
+      addToCart(code, name, price);
+    }
+
+    document.getElementById("lastScanInfo").innerHTML =
+      `Saved: <strong>${code}</strong> → <strong>${name}</strong> (₹${price})`;
+  }
+
   function addManualItem() {
-    const name = document.getElementById("manualCode").value.trim();
+    const name = document.getElementById("manualName").value.trim();
     const price = Number(document.getElementById("manualPrice").value);
     if (!name || !price || price <= 0) {
       alert("Sahi Item Name aur Price daalein.");
@@ -380,7 +446,7 @@
     }
     playBeep();
     addToCart("M-" + Date.now(), name, price);
-    document.getElementById("manualCode").value = "";
+    document.getElementById("manualName").value = "";
     document.getElementById("manualPrice").value = "";
   }
 
@@ -430,8 +496,8 @@
       html += `
         <div class="cart-item">
           <div>
-            <div style="font-weight:600; font-size:15px;">${item.name}</div>
-            <div style="font-size:12px; color:#64748b;">₹${item.price} x ${item.qty} = <strong>₹${sub}</strong></div>
+            <div style="font-weight:700; font-size:15px;">${item.name}</div>
+            <div style="font-size:11px; color:#64748b;">Code: ${item.code} • ₹${item.price} x ${item.qty} = <strong>₹${sub}</strong></div>
           </div>
           <div class="qty-controls">
             <button class="qty-btn" onclick="updateQty(${i}, -1)">-</button>
@@ -455,6 +521,8 @@
     }
     document.getElementById("modalTotal").innerText = total;
     document.getElementById("qrPayAmount").innerText = total;
+    document.getElementById("custName").value = "";
+    document.getElementById("custPhone").value = "";
     document.getElementById("cashGiven").value = "";
     document.getElementById("upiRef").value = "";
     document.getElementById("changeAmount").innerText = "₹0";
@@ -506,6 +574,7 @@
         <div style="font-weight:800; font-size:15px;">MALL BILL RECEIPT</div>
         <div style="font-size:11px;">Bill ID: ${record.id}</div>
         <div style="font-size:11px;">${dtStr}</div>
+        <div style="font-size:12px; margin-top:4px;"><strong>Customer:</strong> ${record.customerName || "Walk-in Customer"} ${record.customerPhone ? "(" + record.customerPhone + ")" : ""}</div>
       </div>
       <div>${itemsLines}</div>
       <div style="border-top:1px dashed #64748b; margin-top:8px; padding-top:8px;">
@@ -551,6 +620,9 @@
     const total = getCartTotal();
     if (total <= 0) return;
 
+    const customerName = document.getElementById("custName").value.trim() || "Walk-in Customer";
+    const customerPhone = document.getElementById("custPhone").value.trim();
+
     let cashGiven = 0;
     let changeReturned = 0;
     let upiRef = "";
@@ -571,6 +643,8 @@
     const record = {
       id: "TXN-" + Date.now(),
       timestamp: Date.now(),
+      customerName,
+      customerPhone,
       amount: total,
       mode: currentPayMode,
       cashGiven,
@@ -658,14 +732,23 @@
   function renderHisabList() {
     const now = new Date();
     const container = document.getElementById("hisabList");
+    const searchQuery = (document.getElementById("hisabSearch").value || "").trim().toLowerCase();
 
     let filtered = transactions;
     if (currentHisabFilter === "daily") filtered = transactions.filter(t => isSameDay(t.timestamp, now));
     else if (currentHisabFilter === "weekly") filtered = transactions.filter(t => isSameWeek(t.timestamp, now));
     else if (currentHisabFilter === "monthly") filtered = transactions.filter(t => isSameMonth(t.timestamp, now));
 
+    if (searchQuery) {
+      filtered = filtered.filter(t =>
+        (t.customerName || "").toLowerCase().includes(searchQuery) ||
+        (t.customerPhone || "").toLowerCase().includes(searchQuery) ||
+        (t.items || "").toLowerCase().includes(searchQuery)
+      );
+    }
+
     if (filtered.length === 0) {
-      container.innerHTML = `<p style="color:#94a3b8; font-size:13px; text-align:center; padding:12px 0;">Is period mein abhi koi entry save nahi hai.</p>`;
+      container.innerHTML = `<p style="color:#94a3b8; font-size:13px; text-align:center; padding:12px 0;">Is period mein abhi koi customer entry nahi hai.</p>`;
       return;
     }
 
@@ -675,13 +758,17 @@
       const badge = t.mode === "cash"
         ? `<span class="tag-cash">CASH</span>`
         : `<span class="tag-online">ONLINE</span>`;
+      const custText = t.customerName || "Walk-in Customer";
+      const phoneText = t.customerPhone ? ` (${t.customerPhone})` : "";
       const refText = t.upiRef ? ` • Ref: ${t.upiRef}` : "";
       return `
         <div class="tx-item">
-          <div>
-            <div>${badge} <strong style="margin-left:4px;">₹${t.amount}</strong> <span style="font-size:11px; color:#64748b;">(${timeStr})</span></div>
-            <div style="font-size:11px; color:#475569; margin-top:2px;">${t.items}${refText}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>${badge} <strong style="margin-left:4px; font-size:14px;">₹${t.amount}</strong></div>
+            <span style="font-size:11px; color:#64748b;">${timeStr}</span>
           </div>
+          <div class="cust-badge">👤 ${custText}${phoneText}</div>
+          <div style="font-size:12px; color:#475569; margin-top:2px;">🛒 ${t.items}${refText}</div>
         </div>
       `;
     }).join("");
@@ -692,10 +779,12 @@
       alert("Export karne ke liye koi hisab data nahi hai.");
       return;
     }
-    const headers = ["ID", "DateTime", "Mode", "Amount", "Cash_Given", "Change_Returned", "UPI_Ref", "Items"];
+    const headers = ["ID", "DateTime", "Customer_Name", "Customer_Phone", "Mode", "Amount", "Cash_Given", "Change_Returned", "UPI_Ref", "Items"];
     const rows = transactions.map(t => [
       t.id,
       `"${new Date(t.timestamp).toLocaleString("en-IN")}"`,
+      `"${(t.customerName || "Walk-in Customer").replace(/"/g, '""')}"`,
+      `"${t.customerPhone || ""}"`,
       t.mode.toUpperCase(),
       t.amount,
       t.cashGiven || 0,
@@ -706,7 +795,7 @@
     const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
     const link = document.createElement("a");
     link.setAttribute("href", encodeURI(csvContent));
-    link.setAttribute("download", `Mall_Hisab_${new Date().toISOString().slice(0,10)}.csv`);
+    link.setAttribute("download", `Mall_Customer_Hisab_${new Date().toISOString().slice(0,10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
