@@ -3,40 +3,70 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mall Scanner & POS</title>
+  <title>Mall Scanner, POS & Hisab</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #f4f6f9; color: #222; padding-bottom: 90px; }
-    header { background: #1e293b; color: #fff; padding: 14px 16px; text-align: center; font-size: 18px; font-weight: 700; position: sticky; top: 0; z-index: 10; }
-    .container { max-width: 500px; margin: 0 auto; padding: 12px; }
+    body { background: #f1f5f9; color: #1e293b; padding-bottom: 92px; }
+    header { background: #0f172a; color: #fff; padding: 14px 16px; text-align: center; font-size: 18px; font-weight: 700; position: sticky; top: 0; z-index: 10; }
+    .container { max-width: 520px; margin: 0 auto; padding: 12px; }
     .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
     #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
-    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    .btn { width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px; }
     .btn-primary { background: #2563eb; color: #fff; }
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-success { background: #16a34a; color: #fff; }
     .btn-outline { background: #e2e8f0; color: #1e293b; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; margin-top: 0; }
     .row { display: flex; gap: 8px; margin-top: 8px; }
     input, select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
-    .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
     .cart-item:last-child { border-bottom: none; }
     .qty-controls { display: flex; align-items: center; gap: 8px; }
     .qty-btn { width: 28px; height: 28px; border: none; border-radius: 6px; background: #e2e8f0; font-weight: bold; font-size: 16px; cursor: pointer; }
     .total-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 12px 16px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; z-index: 20; }
     .total-amount { font-size: 20px; font-weight: 800; color: #16a34a; }
-    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 50; justify-content: center; align-items: center; padding: 16px; }
-    .modal-content { background: #fff; width: 100%; max-width: 420px; border-radius: 14px; padding: 18px; max-height: 90vh; overflow-y: auto; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 50; justify-content: center; align-items: center; padding: 16px; }
+    .modal-content { background: #fff; width: 100%; max-width: 430px; border-radius: 14px; padding: 18px; max-height: 92vh; overflow-y: auto; }
     .pay-tabs { display: flex; gap: 8px; margin: 12px 0; }
     .pay-tab { flex: 1; padding: 10px; text-align: center; border: 2px solid #cbd5e1; border-radius: 8px; font-weight: 600; cursor: pointer; }
     .pay-tab.active { border-color: #2563eb; background: #eff6ff; color: #2563eb; }
-    .qr-box { text-align: center; padding: 12px; background: #f8fafc; border-radius: 10px; margin-top: 8px; }
-    .badge { font-size: 11px; background: #dbeafe; color: #1d4ed8; padding: 2px 6px; border-radius: 4px; }
+    .qr-box { text-align: center; padding: 12px; background: #f8fafc; border-radius: 10px; margin-top: 8px; border: 1px solid #e2e8f0; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center; }
+    .stat-label { font-size: 11px; color: #64748b; font-weight: 600; }
+    .stat-val { font-size: 16px; font-weight: 800; color: #0f172a; margin-top: 4px; }
+    .stat-sub { font-size: 10px; color: #475569; margin-top: 2px; }
+    .hisab-tabs { display: flex; gap: 6px; margin-top: 8px; }
+    .hisab-tab { flex: 1; padding: 7px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; cursor: pointer; }
+    .hisab-tab.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .tx-item { display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 0; border-bottom: 1px dashed #e2e8f0; font-size: 13px; }
+    .tx-item:last-child { border-bottom: none; }
+    .tag-cash { background: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .tag-online { background: #dbeafe; color: #1e40af; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .receipt-box { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px; padding: 12px; font-size: 13px; margin-top: 10px; }
+
+    #printArea { display: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #printArea, #printArea * { visibility: visible; }
+      #printArea {
+        display: block !important;
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 16px;
+        background: #fff;
+        color: #000;
+        font-family: monospace, sans-serif;
+      }
+    }
   </style>
 </head>
 <body>
 
-<header>🛒 Mall Scanner & Billing</header>
+<header>🛒 Mall Scanner, POS & Hisab</header>
 
 <div class="container">
   <!-- Scanner Section -->
@@ -46,7 +76,9 @@
       <button class="btn btn-primary" id="startBtn" onclick="startScanner()">📷 Start Camera Scan</button>
       <button class="btn btn-danger" id="stopBtn" onclick="stopScanner()" style="display:none;">⏹ Stop Scan</button>
     </div>
-    <p id="scanStatus" style="font-size:12px; color:#64748b; margin-top:6px; text-align:center;">Camera band hai. Scan shuru karne ke liye button dabayein.</p>
+    <p id="scanStatus" style="font-size:12px; color:#64748b; margin-top:6px; text-align:center;">
+      Tip: Chrome/Browser mein open karein taaki Camera aur Voice dono achhe se chalein.
+    </p>
   </div>
 
   <!-- Manual / Quick Entry -->
@@ -59,15 +91,50 @@
     <button class="btn btn-outline" onclick="addManualItem()">Add to Bill</button>
   </div>
 
-  <!-- Cart / Entry List -->
+  <!-- Cart / Current Bill List -->
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <h4>🧾 Scanned Items (<span id="itemCount">0</span>)</h4>
-      <button onclick="clearCart()" style="background:none; border:none; color:#dc2626; font-size:13px; font-weight:600; cursor:pointer;">Clear All</button>
+      <h4>🧾 Current Bill (<span id="itemCount">0</span>)</h4>
+      <button onclick="clearCart()" style="background:none; border:none; color:#dc2626; font-size:13px; font-weight:600; cursor:pointer;">Clear Bill</button>
     </div>
     <div id="cartList">
-      <p style="color:#94a3b8; font-size:14px; text-align:center; padding:16px 0;">Abhi koi item scan nahi hua hai.</p>
+      <p style="color:#94a3b8; font-size:14px; text-align:center; padding:14px 0;">Abhi koi item scan nahi hua hai.</p>
     </div>
+  </div>
+
+  <!-- Daily / Weekly / Monthly Hisab Section -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h4>📊 Hisab Kitab (Auto-Saved)</h4>
+      <button class="btn btn-outline btn-sm" onclick="exportHisabCSV()">⬇ CSV Download</button>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">AAJ KA HISAB</div>
+        <div class="stat-val" id="dailyTotal">₹0</div>
+        <div class="stat-sub" id="dailySplit">Cash ₹0 | UPI ₹0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">IS WEEK KA</div>
+        <div class="stat-val" id="weeklyTotal">₹0</div>
+        <div class="stat-sub" id="weeklySplit">Cash ₹0 | UPI ₹0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">IS MONTH KA</div>
+        <div class="stat-val" id="monthlyTotal">₹0</div>
+        <div class="stat-sub" id="monthlySplit">Cash ₹0 | UPI ₹0</div>
+      </div>
+    </div>
+
+    <div class="hisab-tabs">
+      <button class="hisab-tab active" id="htab-daily" onclick="switchHisabFilter('daily')">Daily</button>
+      <button class="hisab-tab" id="htab-weekly" onclick="switchHisabFilter('weekly')">Weekly</button>
+      <button class="hisab-tab" id="htab-monthly" onclick="switchHisabFilter('monthly')">Monthly</button>
+      <button class="hisab-tab" id="htab-all" onclick="switchHisabFilter('all')">All Saved</button>
+    </div>
+
+    <div id="hisabList" style="margin-top:10px; max-height:240px; overflow-y:auto;"></div>
   </div>
 </div>
 
@@ -88,36 +155,72 @@
 
     <div class="pay-tabs">
       <div class="pay-tab active" id="tabCash" onclick="selectPayMode('cash')">💵 Cash</div>
-      <div class="pay-tab" id="tabOnline" onclick="selectPayMode('online')">📱 Online / UPI</div>
+      <div class="pay-tab" id="tabOnline" onclick="selectPayMode('online')">📱 Online / QR</div>
     </div>
 
     <!-- Cash Section -->
     <div id="cashSection">
       <label style="font-size:13px; font-weight:600;">Customer ne kitna Cash diya? (₹)</label>
-      <input type="number" id="cashGiven" placeholder="Enter amount" oninput="calcChange()" style="margin-top:6px;" />
+      <input type="number" id="cashGiven" placeholder="Enter cash amount" oninput="calcChange()" style="margin-top:6px;" />
       <p style="margin-top:10px; font-size:15px;">Return / Change: <strong id="changeAmount" style="color:#2563eb;">₹0</strong></p>
     </div>
 
-    <!-- Online UPI Section -->
+    <!-- Online UPI QR Section -->
     <div id="onlineSection" style="display:none;">
       <div class="qr-box">
-        <p style="font-size:13px; font-weight:600; margin-bottom:8px;">Scan UPI QR to Pay</p>
-        <img id="upiQrImg" src="" alt="UPI QR" style="width:170px; height:170px; border-radius:8px; border:1px solid #ddd;" />
-        <p style="font-size:12px; color:#475569; margin-top:6px;">UPI ID: <strong id="upiIdText">yourshop@upi</strong></p>
+        <p style="font-size:13px; font-weight:700; margin-bottom:6px; color:#0f172a;">VIMAL KUMAR</p>
+        <img
+          id="upiQrImg"
+          src=""
+          alt="UPI QR Code"
+          style="width:200px; height:200px; border-radius:8px; border:1px solid #cbd5e1;"
+        />
+        <p style="font-size:12px; color:#334155; margin-top:8px;">
+          UPI ID: <strong>6267637741@naviaxis</strong>
+        </p>
+        <p style="font-size:12px; color:#16a34a; font-weight:700; margin-top:4px;">
+          Payable Amount: ₹<span id="qrPayAmount">0</span>
+        </p>
+        <button type="button" class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="toggleUploadedQr()">
+          🖼 Switch to 55713.png Image
+        </button>
       </div>
-      <input type="text" id="upiRef" placeholder="Transaction Ref / Last 4 digits (Optional)" style="margin-top:10px;" />
+      <input type="text" id="upiRef" placeholder="UTR / Ref No. (Optional)" style="margin-top:10px;" />
     </div>
 
     <div class="row" style="margin-top:16px;">
       <button class="btn btn-outline" onclick="closePaymentModal()">Cancel</button>
-      <button class="btn btn-success" onclick="completeOrder()">✅ Confirm Payment</button>
+      <button class="btn btn-success" onclick="completeOrder()">✅ Confirm & Save Hisab</button>
     </div>
   </div>
 </div>
 
+<!-- Post-Payment Receipt & Print Modal -->
+<div class="modal" id="receiptModal">
+  <div class="modal-content">
+    <h3 style="color:#16a34a; margin-bottom:4px;">✅ Payment Successful</h3>
+    <p id="spokenMessageText" style="font-size:13px; color:#334155; font-weight:600;"></p>
+
+    <div class="receipt-box" id="receiptPreview"></div>
+
+    <div class="row" style="margin-top:14px;">
+      <button class="btn btn-primary" onclick="printCurrentReceipt()">🖨 Print Bill</button>
+      <button class="btn btn-outline" onclick="speakBillThankYou(lastCompletedRecord)">🔊 Phir Bolein</button>
+    </div>
+    <button class="btn btn-success" onclick="closeReceiptModal()">Done / New Scan</button>
+  </div>
+</div>
+
+<div id="printArea"></div>
+
 <script>
-  // 1. Sample Product Database (Aap isme apne mall/store ke barcodes add kar sakte hain)
-  const productDB = {
+  const SHOP_UPI_ID = "6267637741@naviaxis";
+  const SHOP_NAME = "VIMAL KUMAR";
+
+  const STORAGE_TX_KEY = "mall_pos_hisab_transactions_v1";
+  const STORAGE_DB_KEY = "mall_pos_product_db_v1";
+
+  const defaultProducts = {
     "8901030865432": { name: "Cold Drink 500ml", price: 40 },
     "8901491101837": { name: "Chips Packet", price: 20 },
     "8901725121112": { name: "Biscuit Pack", price: 30 },
@@ -125,24 +228,35 @@
     "102": { name: "Mall Entry Ticket (Child)", price: 50 }
   };
 
-  // Apna UPI ID aur Shop Name yahan badlein
-  const SHOP_UPI_ID = "yourshop@upi";
-  const SHOP_NAME = "My Mall Store";
+  let productDB = JSON.parse(localStorage.getItem(STORAGE_DB_KEY) || "null") || defaultProducts;
+  let transactions = JSON.parse(localStorage.getItem(STORAGE_TX_KEY) || "[]");
 
   let cart = [];
   let html5QrCode = null;
   let lastScannedCode = "";
   let lastScanTime = 0;
   let currentPayMode = "cash";
+  let currentHisabFilter = "daily";
+  let lastCompletedRecord = null;
+  let usingUploadedQr = false;
 
-  // 2. Beep Sound Function (Web Audio API - Bina kisi external file ke)
-  function playBeep() {
+  function saveProductsToStorage() {
+    localStorage.setItem(STORAGE_DB_KEY, JSON.stringify(productDB));
+  }
+
+  function saveTransactionsToStorage() {
+    localStorage.setItem(STORAGE_TX_KEY, JSON.stringify(transactions));
+  }
+
+  function playBeep(freq = 1000, duration = 120) {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "square";
-      osc.frequency.setValueAtTime(1000, ctx.currentTime); // 1000Hz sharp beep
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
       gain.gain.setValueAtTime(0.2, ctx.currentTime);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -150,13 +264,63 @@
       setTimeout(() => {
         osc.stop();
         ctx.close();
-      }, 120);
-    } catch (e) {
-      console.log("Audio error:", e);
+      }, duration);
+    } catch (e) {}
+  }
+
+  function speakBillThankYou(record) {
+    if (!record) return;
+    const paidAmount = record.mode === "cash" && record.cashGiven > 0 ? record.cashGiven : record.amount;
+    const textToSpeak = `Thank you! Aapne ${paidAmount} rupaye ka bill diya hai. Total bill ${record.amount} rupaye.`;
+    document.getElementById("spokenMessageText").innerText = "🔊 " + textToSpeak;
+
+    // Confirmation tone fallback
+    playBeep(880, 140);
+
+    try {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(textToSpeak);
+        const voices = window.speechSynthesis.getVoices() || [];
+        const preferredVoice =
+          voices.find(v => v.lang && v.lang.toLowerCase().includes("hi")) ||
+          voices.find(v => v.lang && v.lang.toLowerCase().includes("en-in")) ||
+          voices[0];
+        if (preferredVoice) {
+          utter.voice = preferredVoice;
+          utter.lang = preferredVoice.lang;
+        } else {
+          utter.lang = "en-IN";
+        }
+        utter.rate = 0.95;
+        utter.volume = 1;
+        window.speechSynthesis.speak(utter);
+      }
+    } catch (e) {}
+  }
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+  }
+
+  function updateQrDisplay(amount) {
+    const img = document.getElementById("upiQrImg");
+    if (usingUploadedQr) {
+      img.style.height = "auto";
+      img.src = "55713.png?v=" + Date.now();
+    } else {
+      img.style.height = "200px";
+      const upiUri = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent(SHOP_NAME)}&am=${encodeURIComponent(amount)}&cu=INR`;
+      img.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUri)}`;
     }
   }
 
-  // 3. Camera Scanner Start/Stop
+  function toggleUploadedQr() {
+    usingUploadedQr = !usingUploadedQr;
+    updateQrDisplay(getCartTotal());
+  }
+
   function startScanner() {
     html5QrCode = new Html5Qrcode("reader");
     const config = { fps: 10, qrbox: { width: 240, height: 150 } };
@@ -166,7 +330,6 @@
       config,
       (decodedText) => {
         const now = Date.now();
-        // Same barcode ko 1.5 second ke andar dubara scan hone se rokna
         if (decodedText === lastScannedCode && now - lastScanTime < 1500) return;
         lastScannedCode = decodedText;
         lastScanTime = now;
@@ -180,7 +343,7 @@
       document.getElementById("stopBtn").style.display = "block";
       document.getElementById("scanStatus").innerText = "Scanner chalu hai... Barcode camera ke saamne rakhein.";
     }).catch(err => {
-      alert("Camera error: " + err + "\nNote: Camera sirf HTTPS ya localhost par chalta hai.");
+      alert("Camera error: " + err + "\nHTTPS ya localhost par open karein aur camera permission allow karein.");
     });
   }
 
@@ -190,20 +353,19 @@
         document.getElementById("startBtn").style.display = "block";
         document.getElementById("stopBtn").style.display = "none";
         document.getElementById("scanStatus").innerText = "Camera band hai.";
-      });
+      }).catch(() => {});
     }
   }
 
-  // 4. Scanned Code Handle Karna
   function handleScannedCode(code) {
     if (productDB[code]) {
       addToCart(code, productDB[code].name, productDB[code].price);
     } else {
-      // Agar naya barcode hai toh price poochein
       const customPrice = prompt(`Naya Barcode mila: ${code}\nIska Price (₹) daalein:`, "50");
       if (customPrice !== null && !isNaN(customPrice) && Number(customPrice) > 0) {
         const customName = prompt("Item ka naam likhein:", `Item #${code.slice(-4)}`) || `Item #${code}`;
         productDB[code] = { name: customName, price: Number(customPrice) };
+        saveProductsToStorage();
         addToCart(code, customName, Number(customPrice));
       }
     }
@@ -222,7 +384,6 @@
     document.getElementById("manualPrice").value = "";
   }
 
-  // 5. Cart Management
   function addToCart(code, name, price) {
     const existing = cart.find(item => item.code === code);
     if (existing) {
@@ -244,25 +405,27 @@
     renderCart();
   }
 
+  function getCartTotal() {
+    return cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  }
+
   function renderCart() {
     const list = document.getElementById("cartList");
     const totalEl = document.getElementById("grandTotal");
     const countEl = document.getElementById("itemCount");
 
     if (cart.length === 0) {
-      list.innerHTML = `<p style="color:#94a3b8; font-size:14px; text-align:center; padding:16px 0;">Abhi koi item scan nahi hua hai.</p>`;
+      list.innerHTML = `<p style="color:#94a3b8; font-size:14px; text-align:center; padding:14px 0;">Abhi koi item scan nahi hua hai.</p>`;
       totalEl.innerText = "0";
       countEl.innerText = "0";
       return;
     }
 
     let html = "";
-    let total = 0;
     let totalItems = 0;
 
     cart.forEach((item, i) => {
       const sub = item.price * item.qty;
-      total += sub;
       totalItems += item.qty;
       html += `
         <div class="cart-item">
@@ -280,26 +443,24 @@
     });
 
     list.innerHTML = html;
-    totalEl.innerText = total;
+    totalEl.innerText = getCartTotal();
     countEl.innerText = totalItems;
   }
 
-  // 6. Payment Modal Logic
   function openPaymentModal() {
-    const total = Number(document.getElementById("grandTotal").innerText);
+    const total = getCartTotal();
     if (total <= 0) {
       alert("Pehle kam se kam ek item scan ya add karein!");
       return;
     }
     document.getElementById("modalTotal").innerText = total;
+    document.getElementById("qrPayAmount").innerText = total;
     document.getElementById("cashGiven").value = "";
+    document.getElementById("upiRef").value = "";
     document.getElementById("changeAmount").innerText = "₹0";
-
-    // Dynamic UPI QR Code generate karna
-    const upiUrl = `upi://pay?pa=${SHOP_UPI_ID}&pn=${encodeURIComponent(SHOP_NAME)}&am=${total}&cu=INR`;
-    document.getElementById("upiQrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUrl)}`;
-    document.getElementById("upiIdText").innerText = SHOP_UPI_ID;
-
+    usingUploadedQr = false;
+    updateQrDisplay(total);
+    selectPayMode("cash");
     document.getElementById("paymentModal").style.display = "flex";
   }
 
@@ -313,29 +474,246 @@
     document.getElementById("tabOnline").classList.toggle("active", mode === "online");
     document.getElementById("cashSection").style.display = mode === "cash" ? "block" : "none";
     document.getElementById("onlineSection").style.display = mode === "online" ? "block" : "none";
+    if (mode === "online") {
+      updateQrDisplay(getCartTotal());
+    }
   }
 
   function calcChange() {
-    const total = Number(document.getElementById("grandTotal").innerText);
+    const total = getCartTotal();
     const given = Number(document.getElementById("cashGiven").value);
     const change = given - total;
     document.getElementById("changeAmount").innerText = change >= 0 ? `₹${change}` : `Kam hai (₹${Math.abs(change)})`;
   }
 
+  function buildReceiptHTML(record) {
+    const dtStr = new Date(record.timestamp).toLocaleString("en-IN");
+    const itemsLines = record.lineItems.map(li =>
+      `<div style="display:flex; justify-content:space-between; margin:4px 0;">
+        <span>${li.name} x${li.qty}</span>
+        <strong>₹${li.price * li.qty}</strong>
+      </div>`
+    ).join("");
+
+    const cashInfo = record.mode === "cash"
+      ? `<div style="display:flex; justify-content:space-between;"><span>Cash Diya:</span><strong>₹${record.cashGiven}</strong></div>
+         <div style="display:flex; justify-content:space-between;"><span>Return Change:</span><strong>₹${record.changeReturned}</strong></div>`
+      : `<div style="display:flex; justify-content:space-between;"><span>UPI ID:</span><span>${SHOP_UPI_ID}</span></div>
+         ${record.upiRef ? `<div style="display:flex; justify-content:space-between;"><span>Ref/UTR:</span><span>${record.upiRef}</span></div>` : ""}`;
+
+    return `
+      <div style="text-align:center; border-bottom:1px dashed #64748b; padding-bottom:8px; margin-bottom:8px;">
+        <div style="font-weight:800; font-size:15px;">MALL BILL RECEIPT</div>
+        <div style="font-size:11px;">Bill ID: ${record.id}</div>
+        <div style="font-size:11px;">${dtStr}</div>
+      </div>
+      <div>${itemsLines}</div>
+      <div style="border-top:1px dashed #64748b; margin-top:8px; padding-top:8px;">
+        <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:800;">
+          <span>TOTAL BILL:</span>
+          <span>₹${record.amount}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-top:4px;">
+          <span>Payment Mode:</span>
+          <strong>${record.mode.toUpperCase()}</strong>
+        </div>
+        ${cashInfo}
+      </div>
+      <div style="text-align:center; border-top:1px dashed #64748b; margin-top:10px; padding-top:8px; font-weight:700;">
+        Thank You! Visit Again.
+      </div>
+    `;
+  }
+
+  function openReceiptModal(record) {
+    lastCompletedRecord = record;
+    const html = buildReceiptHTML(record);
+    document.getElementById("receiptPreview").innerHTML = html;
+    document.getElementById("printArea").innerHTML = html;
+    document.getElementById("receiptModal").style.display = "flex";
+    speakBillThankYou(record);
+  }
+
+  function closeReceiptModal() {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    document.getElementById("receiptModal").style.display = "none";
+  }
+
+  function printCurrentReceipt() {
+    if (!lastCompletedRecord) return;
+    document.getElementById("printArea").innerHTML = buildReceiptHTML(lastCompletedRecord);
+    window.print();
+  }
+
   function completeOrder() {
-    const total = Number(document.getElementById("grandTotal").innerText);
+    const total = getCartTotal();
+    if (total <= 0) return;
+
+    let cashGiven = 0;
+    let changeReturned = 0;
+    let upiRef = "";
+
     if (currentPayMode === "cash") {
-      const given = Number(document.getElementById("cashGiven").value);
-      if (given < total) {
+      cashGiven = Number(document.getElementById("cashGiven").value);
+      if (cashGiven < total) {
         alert("Customer se poora cash (₹" + total + ") lein!");
         return;
       }
+      changeReturned = cashGiven - total;
+    } else {
+      upiRef = document.getElementById("upiRef").value.trim();
     }
-    playBeep();
-    alert(`✅ Payment Successful!\nMode: ${currentPayMode.toUpperCase()}\nAmount: ₹${total}`);
+
+    const lineItemsSnapshot = cart.map(c => ({ ...c }));
+
+    const record = {
+      id: "TXN-" + Date.now(),
+      timestamp: Date.now(),
+      amount: total,
+      mode: currentPayMode,
+      cashGiven,
+      changeReturned,
+      upiRef,
+      lineItems: lineItemsSnapshot,
+      items: lineItemsSnapshot.map(c => `${c.name} (x${c.qty})`).join(", ")
+    };
+
+    transactions.unshift(record);
+    saveTransactionsToStorage();
+
     clearCart();
     closePaymentModal();
+    renderHisab();
+    openReceiptModal(record);
   }
+
+  function isSameDay(ts, nowDate) {
+    const d = new Date(ts);
+    return d.getFullYear() === nowDate.getFullYear() &&
+           d.getMonth() === nowDate.getMonth() &&
+           d.getDate() === nowDate.getDate();
+  }
+
+  function isSameWeek(ts, nowDate) {
+    const startOfWeek = new Date(nowDate);
+    const day = startOfWeek.getDay();
+    const diff = day === 0 ? 6 : day - 1;
+    startOfWeek.setDate(nowDate.getDate() - diff);
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(startOfWeek.getDate() + 7);
+
+    return ts >= startOfWeek.getTime() && ts < endOfWeek.getTime();
+  }
+
+  function isSameMonth(ts, nowDate) {
+    const d = new Date(ts);
+    return d.getFullYear() === nowDate.getFullYear() &&
+           d.getMonth() === nowDate.getMonth();
+  }
+
+  function summarizeList(list) {
+    let total = 0, cash = 0, online = 0;
+    list.forEach(t => {
+      total += t.amount;
+      if (t.mode === "cash") cash += t.amount;
+      else online += t.amount;
+    });
+    return { total, cash, online };
+  }
+
+  function switchHisabFilter(filter) {
+    currentHisabFilter = filter;
+    ["daily", "weekly", "monthly", "all"].forEach(f => {
+      document.getElementById("htab-" + f).classList.toggle("active", f === filter);
+    });
+    renderHisabList();
+  }
+
+  function renderHisab() {
+    const now = new Date();
+    const dailyTx = transactions.filter(t => isSameDay(t.timestamp, now));
+    const weeklyTx = transactions.filter(t => isSameWeek(t.timestamp, now));
+    const monthlyTx = transactions.filter(t => isSameMonth(t.timestamp, now));
+
+    const dSum = summarizeList(dailyTx);
+    const wSum = summarizeList(weeklyTx);
+    const mSum = summarizeList(monthlyTx);
+
+    document.getElementById("dailyTotal").innerText = "₹" + dSum.total;
+    document.getElementById("dailySplit").innerText = `Cash ₹${dSum.cash} | UPI ₹${dSum.online}`;
+
+    document.getElementById("weeklyTotal").innerText = "₹" + wSum.total;
+    document.getElementById("weeklySplit").innerText = `Cash ₹${wSum.cash} | UPI ₹${wSum.online}`;
+
+    document.getElementById("monthlyTotal").innerText = "₹" + mSum.total;
+    document.getElementById("monthlySplit").innerText = `Cash ₹${mSum.cash} | UPI ₹${mSum.online}`;
+
+    renderHisabList();
+  }
+
+  function renderHisabList() {
+    const now = new Date();
+    const container = document.getElementById("hisabList");
+
+    let filtered = transactions;
+    if (currentHisabFilter === "daily") filtered = transactions.filter(t => isSameDay(t.timestamp, now));
+    else if (currentHisabFilter === "weekly") filtered = transactions.filter(t => isSameWeek(t.timestamp, now));
+    else if (currentHisabFilter === "monthly") filtered = transactions.filter(t => isSameMonth(t.timestamp, now));
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<p style="color:#94a3b8; font-size:13px; text-align:center; padding:12px 0;">Is period mein abhi koi entry save nahi hai.</p>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map(t => {
+      const dt = new Date(t.timestamp);
+      const timeStr = dt.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+      const badge = t.mode === "cash"
+        ? `<span class="tag-cash">CASH</span>`
+        : `<span class="tag-online">ONLINE</span>`;
+      const refText = t.upiRef ? ` • Ref: ${t.upiRef}` : "";
+      return `
+        <div class="tx-item">
+          <div>
+            <div>${badge} <strong style="margin-left:4px;">₹${t.amount}</strong> <span style="font-size:11px; color:#64748b;">(${timeStr})</span></div>
+            <div style="font-size:11px; color:#475569; margin-top:2px;">${t.items}${refText}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function exportHisabCSV() {
+    if (transactions.length === 0) {
+      alert("Export karne ke liye koi hisab data nahi hai.");
+      return;
+    }
+    const headers = ["ID", "DateTime", "Mode", "Amount", "Cash_Given", "Change_Returned", "UPI_Ref", "Items"];
+    const rows = transactions.map(t => [
+      t.id,
+      `"${new Date(t.timestamp).toLocaleString("en-IN")}"`,
+      t.mode.toUpperCase(),
+      t.amount,
+      t.cashGiven || 0,
+      t.changeReturned || 0,
+      `"${t.upiRef || ""}"`,
+      `"${(t.items || "").replace(/"/g, '""')}"`
+    ]);
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const link = document.createElement("a");
+    link.setAttribute("href", encodeURI(csvContent));
+    link.setAttribute("download", `Mall_Hisab_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  renderCart();
+  renderHisab();
 </script>
 
 </body>
