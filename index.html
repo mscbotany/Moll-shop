@@ -47,6 +47,7 @@
     .cust-badge { font-weight: 700; color: #0f172a; font-size: 13px; margin-top: 4px; }
     .receipt-box { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px; padding: 12px; font-size: 13px; margin-top: 10px; }
     .last-code-box { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-top: 8px; }
+    .cust-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; margin-top: 10px; }
 
     #printArea { display: none; }
     @media print {
@@ -177,10 +178,16 @@
     <h3 style="margin-bottom:4px;">💳 Payment & Customer Detail</h3>
     <p style="font-size:14px; color:#64748b;">Total Bill: <strong style="color:#16a34a; font-size:18px;">₹<span id="modalTotal">0</span></strong></p>
 
-    <!-- Customer Info -->
-    <div class="row" style="margin-top:10px;">
-      <input type="text" id="custName" placeholder="Customer Name (e.g. Rahul)" />
-      <input type="tel" id="custPhone" placeholder="Mobile No. (Optional)" style="max-width:140px;" />
+    <!-- Customer Name & Mobile Add Box -->
+    <div class="cust-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:12px; font-weight:700; color:#334155;">👤 Customer Detail (Khali chhodne par "Unknown" save hoga)</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="setUnknownCustomer()">Set Unknown</button>
+      </div>
+      <div class="row" style="margin-top:4px;">
+        <input type="text" id="custName" placeholder="Customer Name (Blank = Unknown)" />
+        <input type="tel" id="custPhone" placeholder="Mobile No. (Blank = Unknown)" style="max-width:155px;" />
+      </div>
     </div>
 
     <div class="pay-tabs">
@@ -299,7 +306,10 @@
   function speakBillThankYou(record) {
     if (!record) return;
     const paidAmount = record.mode === "cash" && record.cashGiven > 0 ? record.cashGiven : record.amount;
-    const textToSpeak = `Thank you ${record.customerName || ""}! Aapne ${paidAmount} rupaye ka bill diya hai. Total bill ${record.amount} rupaye.`;
+    const custSpoken = record.customerName && record.customerName.toLowerCase() !== "unknown"
+      ? ` ${record.customerName}`
+      : "";
+    const textToSpeak = `Thank you${custSpoken}! Aapne ${paidAmount} rupaye ka bill diya hai. Total bill ${record.amount} rupaye.`;
     document.getElementById("spokenMessageText").innerText = "🔊 " + textToSpeak;
     playBeep(880, 140);
 
@@ -345,6 +355,11 @@
   function toggleUploadedQr() {
     usingUploadedQr = !usingUploadedQr;
     updateQrDisplay(getCartTotal());
+  }
+
+  function setUnknownCustomer() {
+    document.getElementById("custName").value = "Unknown";
+    document.getElementById("custPhone").value = "Unknown";
   }
 
   function startScanner() {
@@ -574,7 +589,7 @@
         <div style="font-weight:800; font-size:15px;">MALL BILL RECEIPT</div>
         <div style="font-size:11px;">Bill ID: ${record.id}</div>
         <div style="font-size:11px;">${dtStr}</div>
-        <div style="font-size:12px; margin-top:4px;"><strong>Customer:</strong> ${record.customerName || "Walk-in Customer"} ${record.customerPhone ? "(" + record.customerPhone + ")" : ""}</div>
+        <div style="font-size:12px; margin-top:4px;"><strong>Customer:</strong> ${record.customerName} | <strong>Mobile:</strong> ${record.customerPhone}</div>
       </div>
       <div>${itemsLines}</div>
       <div style="border-top:1px dashed #64748b; margin-top:8px; padding-top:8px;">
@@ -620,8 +635,10 @@
     const total = getCartTotal();
     if (total <= 0) return;
 
-    const customerName = document.getElementById("custName").value.trim() || "Walk-in Customer";
-    const customerPhone = document.getElementById("custPhone").value.trim();
+    const rawName = document.getElementById("custName").value.trim();
+    const rawPhone = document.getElementById("custPhone").value.trim();
+    const customerName = rawName ? rawName : "Unknown";
+    const customerPhone = rawPhone ? rawPhone : "Unknown";
 
     let cashGiven = 0;
     let changeReturned = 0;
@@ -758,8 +775,8 @@
       const badge = t.mode === "cash"
         ? `<span class="tag-cash">CASH</span>`
         : `<span class="tag-online">ONLINE</span>`;
-      const custText = t.customerName || "Walk-in Customer";
-      const phoneText = t.customerPhone ? ` (${t.customerPhone})` : "";
+      const custName = t.customerName || "Unknown";
+      const custPhone = t.customerPhone || "Unknown";
       const refText = t.upiRef ? ` • Ref: ${t.upiRef}` : "";
       return `
         <div class="tx-item">
@@ -767,7 +784,7 @@
             <div>${badge} <strong style="margin-left:4px; font-size:14px;">₹${t.amount}</strong></div>
             <span style="font-size:11px; color:#64748b;">${timeStr}</span>
           </div>
-          <div class="cust-badge">👤 ${custText}${phoneText}</div>
+          <div class="cust-badge">👤 ${custName} • 📞 ${custPhone}</div>
           <div style="font-size:12px; color:#475569; margin-top:2px;">🛒 ${t.items}${refText}</div>
         </div>
       `;
@@ -783,8 +800,8 @@
     const rows = transactions.map(t => [
       t.id,
       `"${new Date(t.timestamp).toLocaleString("en-IN")}"`,
-      `"${(t.customerName || "Walk-in Customer").replace(/"/g, '""')}"`,
-      `"${t.customerPhone || ""}"`,
+      `"${(t.customerName || "Unknown").replace(/"/g, '""')}"`,
+      `"${(t.customerPhone || "Unknown").replace(/"/g, '""')}"`,
       t.mode.toUpperCase(),
       t.amount,
       t.cashGiven || 0,
